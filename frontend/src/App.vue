@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, onMounted } from 'vue'
+// import api from './lib/api'
+// // import instance axios yang sudah dikonfigurasi
 
 interface Product {
   id: number
@@ -7,7 +9,7 @@ interface Product {
   price: number
 }
 
-const API_URL = import.meta.env.VITE_API_URL
+const API_URL = import.meta.env.VITE_API_URL // jika menggunakan axios tidak dipakai lagi ini line
 
 const products = ref<Product[]>([])
 
@@ -20,7 +22,7 @@ const editingId = ref<number | null>(null)
 const showForm = ref(false)
 const searchQuery = ref('')
 const currentPage = ref(1)
-const itemsPerPage = 5
+const itemsPerPage = 10
 
 const filteredProducts = computed(() => {
   const query = searchQuery.value.toLowerCase().trim()
@@ -62,6 +64,22 @@ async function fetchProducts() {
     currentPage.value = totalPages.value
   }
 }
+// async function fetchProducts() {
+//   try {
+//     const res = await api.get<Product[]>('/products')
+//     // api.get<Product[]>(...) = generic TypeScript, ngasih tau axios "response.data
+//     // itu tipenya Product[]", jadi res.data langsung ke-type tanpa perlu cast manual.
+//     products.value = res.data
+//     // res.data = hasil JSON yang SUDAH di-parse otomatis. Gak ada lagi "await res.json()"
+//     // kayak versi fetch -- ini yang paling kerasa bedanya.
+
+//     if (currentPage.value > totalPages.value) {
+//       currentPage.value = totalPages.value
+//     }
+//   } catch (err) {
+//     console.error('Gagal mengambil data produk:', err)
+//   }
+// }
 
 function resetForm() {
   newProduct.name = ''
@@ -94,6 +112,22 @@ async function saveProduct() {
   resetForm()
   await fetchProducts()
 }
+// async function saveProduct() {
+//   try {
+//     if (editingId.value === null) {
+//       await api.post('/products', newProduct)
+//       // POST: langsung kasih object-nya sebagai parameter kedua, TANPA JSON.stringify
+//       // manual dan TANPA nulis header Content-Type -- axios yang urus otomatis.
+//     } else {
+//       await api.put(`/products/${editingId.value}`, newProduct)
+//     }
+//     resetForm()
+//     await fetchProducts()
+//   } catch (err) {
+//     console.error('Gagal menyimpan produk:', err)
+//     alert('Gagal menyimpan produk, coba lagi.')
+//   }
+// }
 
 async function deleteProduct(id: number) {
   const confirmed = confirm('Yakin mau hapus produk ini?')
@@ -108,6 +142,22 @@ async function deleteProduct(id: number) {
 onMounted(() => {
   fetchProducts()
 })
+// async function deleteProduct(id: number) {
+//   const confirmed = confirm('Yakin mau hapus produk ini?')
+//   if (!confirmed) return
+
+//   try {
+//     await api.delete(`/products/${id}`)
+//     await fetchProducts()
+//   } catch (err) {
+//     console.error('Gagal menghapus produk:', err)
+//     alert('Gagal menghapus produk, coba lagi.')
+//   }
+// }
+
+// onMounted(() => {
+//   fetchProducts()
+// })
 </script>
 
 <template>
