@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, onMounted } from 'vue'
-// import api from './lib/api'
+import axios from 'axios'
+import api from './lib/api'
 // // import instance axios yang sudah dikonfigurasi
 
 interface Product {
@@ -8,8 +9,14 @@ interface Product {
   name: string
   price: number
 }
+// notif interface
+interface Toast {
+  id: number
+  message: string
+  type: 'success' | 'error'
+}
 
-const API_URL = import.meta.env.VITE_API_URL // jika menggunakan axios tidak dipakai lagi ini line
+// const API_URL = import.meta.env.VITE_API_URL // jika menggunakan axios tidak dipakai lagi ini line
 
 const products = ref<Product[]>([])
 
@@ -23,6 +30,24 @@ const showForm = ref(false)
 const searchQuery = ref('')
 const currentPage = ref(1)
 const itemsPerPage = 10
+
+const toasts = ref<Toast[]>([])
+let toastCounter = 0
+
+function showToast(message: string, type: Toast['type'] = 'success') {
+  const id = toastCounter++
+  toasts.value.push({ id, message, type })
+  setTimeout(() => {
+    toasts.value = toasts.value.filter((t) => t.id !== id)
+  }, 3000)
+}
+
+function extractErrorMessage(err: unknown): string {
+  if (axios.isAxiosError(err) && err.response?.data?.error) {
+    return err.response.data.error
+  }
+  return 'Terjadi kesalahan, coba lagi.'
+}
 
 const filteredProducts = computed(() => {
   const query = searchQuery.value.toLowerCase().trim()
@@ -56,30 +81,31 @@ function openCreateForm() {
   showForm.value = true
 }
 
-async function fetchProducts() {
-  const res = await fetch(`${API_URL}/products`)
-  products.value = await res.json()
-
-  if (currentPage.value > totalPages.value) {
-    currentPage.value = totalPages.value
-  }
-}
 // async function fetchProducts() {
-//   try {
-//     const res = await api.get<Product[]>('/products')
-//     // api.get<Product[]>(...) = generic TypeScript, ngasih tau axios "response.data
-//     // itu tipenya Product[]", jadi res.data langsung ke-type tanpa perlu cast manual.
-//     products.value = res.data
-//     // res.data = hasil JSON yang SUDAH di-parse otomatis. Gak ada lagi "await res.json()"
-//     // kayak versi fetch -- ini yang paling kerasa bedanya.
+//   const res = await fetch(`${API_URL}/products`)
+//   products.value = await res.json()
 
-//     if (currentPage.value > totalPages.value) {
-//       currentPage.value = totalPages.value
-//     }
-//   } catch (err) {
-//     console.error('Gagal mengambil data produk:', err)
+//   if (currentPage.value > totalPages.value) {
+//     currentPage.value = totalPages.value
 //   }
 // }
+async function fetchProducts() {
+  try {
+    const res = await api.get<Product[]>('/products')
+    // api.get<Product[]>(...) = generic TypeScript, ngasih tau axios "response.data
+    // itu tipenya Product[]", jadi res.data langsung ke-type tanpa perlu cast manual.
+    products.value = res.data
+    // res.data = hasil JSON yang SUDAH di-parse otomatis. Gak ada lagi "await res.json()"
+    // kayak versi fetch -- ini yang paling kerasa bedanya.
+
+    if (currentPage.value > totalPages.value) {
+      currentPage.value = totalPages.value
+    }
+  } catch (err) {
+    // console.error('Gagal mengambil data produk:', err)
+    showToast(extractErrorMessage(err), 'error')
+  }
+}
 
 function resetForm() {
   newProduct.name = ''
@@ -95,69 +121,74 @@ function startEdit(product: Product) {
   showForm.value = true
 }
 
-async function saveProduct() {
-  if (editingId.value === null) {
-    await fetch(`${API_URL}/products`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newProduct),
-    })
-  } else {
-    await fetch(`${API_URL}/products/${editingId.value}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newProduct),
-    })
-  }
-  resetForm()
-  await fetchProducts()
-}
 // async function saveProduct() {
-//   try {
-//     if (editingId.value === null) {
-//       await api.post('/products', newProduct)
-//       // POST: langsung kasih object-nya sebagai parameter kedua, TANPA JSON.stringify
-//       // manual dan TANPA nulis header Content-Type -- axios yang urus otomatis.
-//     } else {
-//       await api.put(`/products/${editingId.value}`, newProduct)
-//     }
-//     resetForm()
-//     await fetchProducts()
-//   } catch (err) {
-//     console.error('Gagal menyimpan produk:', err)
-//     alert('Gagal menyimpan produk, coba lagi.')
+//   if (editingId.value === null) {
+//     await fetch(`${API_URL}/products`, {
+//       method: 'POST',
+//       headers: { 'Content-Type': 'application/json' },
+//       body: JSON.stringify(newProduct),
+//     })
+//   } else {
+//     await fetch(`${API_URL}/products/${editingId.value}`, {
+//       method: 'PUT',
+//       headers: { 'Content-Type': 'application/json' },
+//       body: JSON.stringify(newProduct),
+//     })
 //   }
+//   resetForm()
+//   await fetchProducts()
 // }
-
-async function deleteProduct(id: number) {
-  const confirmed = confirm('Yakin mau hapus produk ini?')
-  if (!confirmed) return
-
-  await fetch(`${API_URL}/products/${id}`, {
-    method: 'DELETE',
-  })
-  await fetchProducts()
+async function saveProduct() {
+  const isEdit = editingId.value !== null
+  try {
+    if (editingId.value === null) {
+      await api.post('/products', newProduct)
+      // POST: langsung kasih object-nya sebagai parameter kedua, TANPA JSON.stringify
+      // manual dan TANPA nulis header Content-Type -- axios yang urus otomatis.
+    } else {
+      await api.put(`/products/${editingId.value}`, newProduct)
+    }
+    resetForm()
+    await fetchProducts()
+    showToast(isEdit ? 'Produk berhasil diupdate' : 'Produk berhasil ditambahkan')
+  } catch (err) {
+    // console.error('Gagal menyimpan produk:', err)
+    // alert('Gagal menyimpan produk, coba lagi.')
+    showToast(extractErrorMessage(err), 'error')
+  }
 }
 
-onMounted(() => {
-  fetchProducts()
-})
 // async function deleteProduct(id: number) {
 //   const confirmed = confirm('Yakin mau hapus produk ini?')
 //   if (!confirmed) return
 
-//   try {
-//     await api.delete(`/products/${id}`)
-//     await fetchProducts()
-//   } catch (err) {
-//     console.error('Gagal menghapus produk:', err)
-//     alert('Gagal menghapus produk, coba lagi.')
-//   }
+//   await fetch(`${API_URL}/products/${id}`, {
+//     method: 'DELETE',
+//   })
+//   await fetchProducts()
 // }
 
 // onMounted(() => {
 //   fetchProducts()
 // })
+async function deleteProduct(id: number) {
+  const confirmed = confirm('Yakin mau hapus produk ini?')
+  if (!confirmed) return
+
+  try {
+    await api.delete(`/products/${id}`)
+    await fetchProducts()
+     showToast('Produk berhasil dihapus')
+  } catch (err) {
+    // console.error('Gagal menghapus produk:', err)
+    // alert('Gagal menghapus produk, coba lagi.')
+     showToast(extractErrorMessage(err), 'error')
+  }
+}
+
+onMounted(() => {
+  fetchProducts()
+})
 </script>
 
 <template>
@@ -244,6 +275,11 @@ onMounted(() => {
       <button type="button" class="btn" :disabled="currentPage === 1" @click="prevPage">‹ Sebelumnya</button>
       <span>Halaman {{ currentPage }} dari {{ totalPages }}</span>
       <button type="button" class="btn" :disabled="currentPage === totalPages" @click="nextPage">Berikutnya ›</button>
+    </div>
+     <div class="toast-container">
+      <div v-for="toast in toasts" :key="toast.id" class="toast" :class="toast.type">
+        {{ toast.message }}
+      </div>
     </div>
   </div>
 </template>
@@ -411,6 +447,44 @@ th {
 
 .tooltip:hover::after {
   opacity: 1;
+}
+
+.toast-container {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 100;
+}
+
+.toast {
+  padding: 12px 18px;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 14px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  animation: toast-in 0.2s ease;
+}
+
+.toast.success {
+  background: #16a34a;
+}
+
+.toast.error {
+  background: #dc2626;
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
 }
 </style>
 <!-- Konsep paling penting buat dipahami di step ini (favorit ditanya interview Vue):
