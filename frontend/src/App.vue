@@ -49,6 +49,33 @@ function extractErrorMessage(err: unknown): string {
   return 'Terjadi kesalahan, coba lagi.'
 }
 
+const sortBy = ref<'name' | 'price' | null>(null)
+const sortOrder = ref<'asc' | 'desc'>('asc')
+const sortedProducts = computed(() => {
+  if (!sortBy.value) return filteredProducts.value
+  const sorted = [...filteredProducts.value]
+    sorted.sort((a, b) => {
+    let result = 0
+
+    if (sortBy.value === 'name') {
+      result = a.name.localeCompare(b.name)
+      // localeCompare = cara yang BENAR buat bandingin string di JS.
+      // Balikin angka negatif kalau a duluan secara alfabet, positif kalau b duluan, 0 kalau sama.
+      // JANGAN pakai "a.name > b.name" -- itu bandingin berdasarkan urutan kode karakter
+      // (unicode), bisa salah buat huruf besar/kecil campur atau karakter non-ASCII.
+    } else if (sortBy.value === 'price') {
+      result = a.price - b.price
+      // buat angka, tinggal dikurangin: hasil negatif = a lebih kecil = a duluan
+    }
+
+    return sortOrder.value === 'asc' ? result : -result
+    // buat descending, tinggal DIBALIK TANDANYA (dikali -1).
+    // Trik ini ngehindarin nulis 2 fungsi compare terpisah buat asc vs desc.
+  })
+
+  return sorted
+})
+
 const filteredProducts = computed(() => {
   const query = searchQuery.value.toLowerCase().trim()
   if (!query) return products.value
@@ -61,8 +88,10 @@ const totalPages = computed(() => {
 
 const paginatedProducts = computed(() => {
   const start = (currentPage.value - 1) * itemsPerPage
-  return filteredProducts.value.slice(start, start + itemsPerPage)
+  return sortedProducts.value.slice(start, start + itemsPerPage)
+  // <- sebelumnya "filteredProducts.value.slice(...)", sekarang dari sortedProducts
 })
+
 
 watch(searchQuery, () => {
   currentPage.value = 1
@@ -80,6 +109,27 @@ function openCreateForm() {
   resetForm()
   showForm.value = true
 }
+
+function toggleSort(field: 'name' | 'price'){
+  if (sortBy.value === field){ 
+    sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortBy.value = field
+    sortOrder.value = 'asc'
+  }
+}
+function nameSortTooltip() {
+  if (sortBy.value !== 'name') return 'A-Z'
+  // belum ada sorting di kolom Nama -> klik bakal mulai dari A-Z
+  return sortOrder.value === 'asc' ? 'Z-A' : 'A-Z'
+  // udah aktif -> tawarin kebalikannya (itu yang bakal kejadian kalau diklik)
+}
+
+function priceSortTooltip() {
+  if (sortBy.value !== 'price') return 'low'
+  return sortOrder.value === 'asc' ? 'high' : 'low'
+}
+
 
 // async function fetchProducts() {
 //   const res = await fetch(`${API_URL}/products`)
@@ -228,8 +278,15 @@ onMounted(() => {
       <thead>
         <tr>
           <th>ID</th>
-          <th>Nama</th>
-          <th>Harga</th>
+          <th @click="toggleSort('name')" class="sortable tooltip" :data-tooltip="nameSortTooltip()">
+            Nama
+            <span v-if="sortBy === 'name'">{{ sortOrder === 'asc' ? '▲' : '▼' }}</span>
+          </th>
+          <th @click="toggleSort('price')" class="sortable tooltip" :data-tooltip="priceSortTooltip()">
+            Harga
+            <span v-if="sortBy === 'price'">{{ sortOrder === 'asc' ? '▲' : '▼' }}</span>
+          </th>
+
           <th>Aksi</th>
         </tr>
       </thead>
@@ -447,6 +504,16 @@ th {
 
 .tooltip:hover::after {
   opacity: 1;
+}
+
+.sortable {
+  cursor: pointer;
+  user-select: none;
+  /* user-select: none = biar teks header gak ke-select pas diklik berkali-kali */
+}
+
+.sortable:hover {
+  background: #e5e5e5;
 }
 
 .toast-container {

@@ -78,7 +78,7 @@ func main() {
 	mux.HandleFunc("PUT /products/{id}", updateProduct)
 	mux.HandleFunc("DELETE /products/{id}", deleteProduct)
 
-	fmt.Println("Server jalan di http://localhost:8082")
+	fmt.Println("Server with net/http run at :http://localhost:8082")
 	log.Fatal(http.ListenAndServe(":8082", withCORS(mux)))
 	// mux dibungkus withCORS(mux) -- sama pola persis kayak di main.go sebelumnya
 }

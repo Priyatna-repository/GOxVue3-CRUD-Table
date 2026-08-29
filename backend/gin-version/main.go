@@ -71,7 +71,7 @@ func main() {
 	r.PUT("/products/:id", updateProduct)
 	r.DELETE("/products/:id", deleteProduct)
 
-	r.Run(":8081")
+	r.Run("Server with Gin-version run at :8081")
 	//  pakai port 8081 biar gak bentrok sama versi net/http yang jalan di 8080
 }
 

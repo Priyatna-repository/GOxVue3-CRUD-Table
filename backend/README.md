@@ -42,6 +42,25 @@ CREATE TABLE products (
 );
 ```
 
+Insert Data dummy:
+```bash
+psql -h localhost -U golearn_user -d golearn_db
+```
+```sql
+INSERT INTO products (name, price)
+VALUES
+    ('Laptop', 8500000),
+    ('Keyboard Mechanical', 750000),
+    ('Mouse Wireless', 350000),
+    ('Monitor 24 Inch', 2200000),
+    ('USB-C Hub', 450000);
+```
+
+Cek hasilnya:
+```bash
+SELECT * FROM products;
+```
+
 ### 3. Setup `.env`
 Copy `.env.example` jadi `.env`, isi sesuai kredensial di atas:
 ```

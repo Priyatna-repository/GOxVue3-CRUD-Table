@@ -33,7 +33,7 @@ func main() {
 	r.PUT("/products/:id", productHandler.Update)
 	r.DELETE("/products/:id", productHandler.Delete)
 
-	fmt.Println("Server jalan di http://localhost:8084")
+	fmt.Println("Server structured-version run at :http://localhost:8084")
 	log.Fatal(r.Run(":8084"))
 }
 
